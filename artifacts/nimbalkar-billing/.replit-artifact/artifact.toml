@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Nimbalkar Fireworks Billing System"
+version = "1.0.0"
+id = "artifacts/nimbalkar-billing"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25295
+
+[services.development]
+run = "pnpm --filter @workspace/nimbalkar-billing run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/nimbalkar-billing", "run", "build" ]
+publicDir = "artifacts/nimbalkar-billing/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25295"
+BASE_PATH = "/"

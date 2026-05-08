@@ -1,36 +1,1059 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 1.0.0
 servers:
   - url: /api
-    description: Base API path
-tags:
-  - name: health
-    description: Health operations
+
 paths:
   /healthz:
     get:
-      operationId: healthCheck
-      tags: [health]
+      operationId: getHealth
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
-          description: Healthy
+          description: OK
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /auth/login:
+    post:
+      operationId: login
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Unauthorized
+
+  /auth/me:
+    get:
+      operationId: getMe
+      summary: Get current user
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Logout
+      responses:
+        "200":
+          description: OK
+
+  # Products
+  /products:
+    get:
+      operationId: listProducts
+      summary: List all products
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: lowStock
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get a product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      summary: Update a product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProduct
+      summary: Delete a product
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No content
+        "404":
+          description: Not found
+
+  /products/categories:
+    get:
+      operationId: listProductCategories
+      summary: List product categories
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  # Customers
+  /customers:
+    get:
+      operationId: listCustomers
+      summary: List customers
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+    post:
+      operationId: createCustomer
+      summary: Create a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      summary: Get a customer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCustomer
+      summary: Update a customer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteCustomer
+      summary: Delete a customer
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No content
+
+  # Invoices
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: List invoices
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, paid, cancelled]
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: dateFrom
+          schema:
+            type: string
+        - in: query
+          name: dateTo
+          schema:
+            type: string
+        - in: query
+          name: customerId
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+    post:
+      operationId: createInvoice
+      summary: Create an invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+
+  /invoices/{id}:
+    get:
+      operationId: getInvoice
+      summary: Get an invoice with items
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateInvoice
+      summary: Update an invoice
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInvoiceBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteInvoice
+      summary: Delete an invoice
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No content
+        "404":
+          description: Not found
+
+  /invoices/{id}/mark-paid:
+    post:
+      operationId: markInvoicePaid
+      summary: Mark invoice as paid
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkPaidBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetail"
+        "404":
+          description: Not found
+
+  /invoices/{id}/qr:
+    get:
+      operationId: getInvoiceQr
+      summary: Get QR code data for invoice payment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QrCodeData"
+        "404":
+          description: Not found
+
+  # Dashboard / Analytics (wow endpoints)
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/revenue-chart:
+    get:
+      operationId: getRevenueChart
+      summary: Get daily revenue for chart (last 30 days)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RevenueChartPoint"
+
+  /dashboard/top-products:
+    get:
+      operationId: getTopProducts
+      summary: Get top selling products
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopProduct"
+
+  /dashboard/recent-invoices:
+    get:
+      operationId: getRecentInvoices
+      summary: Get recent invoices for dashboard
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+
+  /dashboard/low-stock-alerts:
+    get:
+      operationId: getLowStockAlerts
+      summary: Get products with low stock
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  # Reports
+  /reports/daily:
+    get:
+      operationId: getDailyReport
+      summary: Get daily sales report
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyReport"
+
+  /reports/monthly:
+    get:
+      operationId: getMonthlyReport
+      summary: Get monthly sales report
+      parameters:
+        - in: query
+          name: month
+          schema:
+            type: string
+        - in: query
+          name: year
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyReport"
+
+  /reports/gst:
+    get:
+      operationId: getGstReport
+      summary: Get GST report
+      parameters:
+        - in: query
+          name: month
+          schema:
+            type: string
+        - in: query
+          name: year
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstReport"
+
+  # Settings
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Get application settings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    patch:
+      operationId: updateSettings
+      summary: Update application settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    LoginBody:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, username, role, name]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, staff]
+
+    Product:
+      type: object
+      required: [id, name, category, price, gstRate, stock, lowStockThreshold, unit, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        gstRate:
+          type: number
+        stock:
+          type: integer
+        lowStockThreshold:
+          type: integer
+        unit:
+          type: string
+        barcode:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    CreateProductBody:
+      type: object
+      required: [name, category, price, gstRate, stock, unit]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        gstRate:
+          type: number
+        stock:
+          type: integer
+        lowStockThreshold:
+          type: integer
+        unit:
+          type: string
+        barcode:
+          type: string
+
+    UpdateProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        gstRate:
+          type: number
+        stock:
+          type: integer
+        lowStockThreshold:
+          type: integer
+        unit:
+          type: string
+        barcode:
+          type: string
+
+    Customer:
+      type: object
+      required: [id, name, phone, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        gstNumber:
+          type: ["string", "null"]
+        totalPurchases:
+          type: number
+        createdAt:
+          type: string
+
+    CreateCustomerBody:
+      type: object
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        gstNumber:
+          type: string
+
+    UpdateCustomerBody:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        gstNumber:
+          type: string
+
+    InvoiceItem:
+      type: object
+      required: [id, invoiceId, productId, productName, quantity, unitPrice, gstRate, gstAmount, total]
+      properties:
+        id:
+          type: integer
+        invoiceId:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        gstRate:
+          type: number
+        gstAmount:
+          type: number
+        total:
+          type: number
+
+    Invoice:
+      type: object
+      required: [id, invoiceNumber, customerId, customerName, subtotal, gstTotal, discount, grandTotal, status, paymentMode, createdAt]
+      properties:
+        id:
+          type: integer
+        invoiceNumber:
+          type: string
+        customerId:
+          type: ["integer", "null"]
+        customerName:
+          type: string
+        customerPhone:
+          type: ["string", "null"]
+        subtotal:
+          type: number
+        gstTotal:
+          type: number
+        discount:
+          type: number
+        grandTotal:
+          type: number
+        status:
+          type: string
+          enum: [pending, paid, cancelled]
+        paymentMode:
+          type: string
+          enum: [cash, online, card, upi]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        paidAt:
+          type: ["string", "null"]
+
+    InvoiceDetail:
+      allOf:
+        - $ref: "#/components/schemas/Invoice"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/InvoiceItem"
+
+    CreateInvoiceBody:
+      type: object
+      required: [customerName, items, paymentMode]
+      properties:
+        customerId:
+          type: integer
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateInvoiceItemBody"
+        discount:
+          type: number
+        paymentMode:
+          type: string
+          enum: [cash, online, card, upi]
+        notes:
+          type: string
+
+    CreateInvoiceItemBody:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+
+    UpdateInvoiceBody:
+      type: object
+      properties:
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        discount:
+          type: number
+        paymentMode:
+          type: string
+          enum: [cash, online, card, upi]
+        notes:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, cancelled]
+
+    MarkPaidBody:
+      type: object
+      required: [paymentMode]
+      properties:
+        paymentMode:
+          type: string
+          enum: [cash, online, card, upi]
+        transactionId:
+          type: string
+
+    QrCodeData:
+      type: object
+      required: [qrValue, amount, invoiceNumber]
+      properties:
+        qrValue:
+          type: string
+        amount:
+          type: number
+        invoiceNumber:
+          type: string
+        paymentLink:
+          type: ["string", "null"]
+
+    DashboardSummary:
+      type: object
+      required: [todaySales, todayInvoices, monthSales, monthInvoices, pendingAmount, totalProducts, lowStockCount, totalCustomers]
+      properties:
+        todaySales:
+          type: number
+        todayInvoices:
+          type: integer
+        monthSales:
+          type: number
+        monthInvoices:
+          type: integer
+        pendingAmount:
+          type: number
+        totalProducts:
+          type: integer
+        lowStockCount:
+          type: integer
+        totalCustomers:
+          type: integer
+
+    RevenueChartPoint:
+      type: object
+      required: [date, revenue, invoices]
+      properties:
+        date:
+          type: string
+        revenue:
+          type: number
+        invoices:
+          type: integer
+
+    TopProduct:
+      type: object
+      required: [productId, productName, totalSold, totalRevenue]
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        totalSold:
+          type: integer
+        totalRevenue:
+          type: number
+
+    DailyReport:
+      type: object
+      required: [date, totalSales, totalInvoices, cashSales, onlineSales, cardSales, upiSales, gstCollected, invoices]
+      properties:
+        date:
+          type: string
+        totalSales:
+          type: number
+        totalInvoices:
+          type: integer
+        cashSales:
+          type: number
+        onlineSales:
+          type: number
+        cardSales:
+          type: number
+        upiSales:
+          type: number
+        gstCollected:
+          type: number
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+
+    MonthlyReport:
+      type: object
+      required: [month, year, totalSales, totalInvoices, gstCollected, dailyBreakdown]
+      properties:
+        month:
+          type: string
+        year:
+          type: integer
+        totalSales:
+          type: number
+        totalInvoices:
+          type: integer
+        gstCollected:
+          type: number
+        dailyBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/RevenueChartPoint"
+
+    GstReport:
+      type: object
+      required: [month, year, totalTaxableAmount, totalGst, gstByRate, invoices]
+      properties:
+        month:
+          type: string
+        year:
+          type: integer
+        totalTaxableAmount:
+          type: number
+        totalGst:
+          type: number
+        gstByRate:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstBreakdown"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+
+    GstBreakdown:
+      type: object
+      required: [rate, taxableAmount, gstAmount]
+      properties:
+        rate:
+          type: number
+        taxableAmount:
+          type: number
+        gstAmount:
+          type: number
+
+    Settings:
+      type: object
+      required: [id, businessName, address, phone, email, gstNumber, paymentUpiId, paymentLink, invoicePrefix, thermalPrinterWidth]
+      properties:
+        id:
+          type: integer
+        businessName:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        gstNumber:
+          type: ["string", "null"]
+        paymentUpiId:
+          type: ["string", "null"]
+        paymentLink:
+          type: ["string", "null"]
+        invoicePrefix:
+          type: string
+        thermalPrinterWidth:
+          type: string
+          enum: [58mm, 80mm]
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        businessName:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        gstNumber:
+          type: string
+        paymentUpiId:
+          type: string
+        paymentLink:
+          type: string
+        invoicePrefix:
+          type: string
+        thermalPrinterWidth:
+          type: string
+          enum: [58mm, 80mm]

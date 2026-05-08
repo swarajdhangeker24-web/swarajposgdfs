@@ -1,0 +1,99 @@
+Create a full-stack web application called "Nimbalkar Fireworks Billing System".
+
+Tech stack:
+- React frontend
+- Node.js + Express backend
+- SQLite database
+- TailwindCSS UI
+
+The app must be optimized for Replit free tier hosting.
+
+MAIN REQUIREMENTS:
+
+1. BILLING SYSTEM
+- Create invoices
+- Edit invoices
+- Delete invoices
+- Print invoices
+- Auto invoice number generation
+- GST support
+- PDF export
+- Invoice history
+
+2. PRODUCT MANAGEMENT
+- Add/Edit/Delete products
+- Inventory tracking
+- Low stock alerts
+- Product categories
+
+3. QR CODE SYSTEM
+- Generate QR code from custom payment link
+- QR should appear on invoice
+- Use QRCode library
+
+4. PHONEPE PAYMENT INTEGRATION
+- Integrate PhonePe payment gateway
+- Generate payment QR
+- Verify payment status
+- Mark invoice as paid automatically after successful payment
+- Handle failed and pending payments
+
+5. AUTO PRINTING
+IMPORTANT FEATURE:
+When payment mode is ONLINE and payment status becomes SUCCESS:
+- Automatically print invoice to connected thermal printer
+- Support 58mm and 80mm thermal printers
+- Optimize print layout for thermal printers
+- No manual print confirmation if browser permissions allow
+
+6. DASHBOARD
+- Today sales
+- Monthly sales
+- Pending payments
+- Revenue charts
+- Best selling products
+
+7. AUTH SYSTEM
+- Admin login
+- Staff login
+- JWT authentication
+
+8. REPORTS
+- Daily reports
+- Monthly reports
+- GST reports
+- CSV export
+
+9. UI REQUIREMENTS
+- Modern billing POS design
+- Dark luxury fireworks theme
+- Responsive mobile-friendly UI
+- Large billing buttons
+- Fast keyboard shortcuts
+
+10. DATABASE TABLES
+Create proper SQLite schema for:
+- users
+- products
+- invoices
+- invoice_items
+- payments
+- settings
+- customers
+
+11. IMPORTANT
+- Build complete working code
+- Create clean folder structure
+- Add comments
+- Add setup instructions
+- Make app deployable on Replit free tier
+- Use environment variables for API keys
+- Include sample demo products
+
+12. BONUS FEATURES
+- WhatsApp invoice sharing
+- Barcode scanner support
+- Customer database
+- Sales analytics
+
+The application should feel similar to MyBillBook but customized for a fireworks mall POS system.
