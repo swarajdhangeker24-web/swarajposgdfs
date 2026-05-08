@@ -167,3 +167,32 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* ── Thermal Receipt Print Styles ── */
+@media print {
+  /* Hide everything on screen */
+  body > * {
+    display: none !important;
+  }
+
+  /* Show only the receipt portal */
+  #receipt-print-portal {
+    display: block !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    background: white !important;
+    z-index: 99999 !important;
+  }
+
+  #thermal-receipt {
+    display: block !important;
+    margin: 0 auto !important;
+  }
+
+  @page {
+    margin: 2mm;
+    size: auto;
+  }
+}

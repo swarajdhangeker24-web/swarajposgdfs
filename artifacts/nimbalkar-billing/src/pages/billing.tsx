@@ -1,31 +1,33 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   useListProducts,
   useCreateInvoice,
   useMarkInvoicePaid,
   useGetInvoiceQr,
+  useGetSettings,
   getListInvoicesQueryKey,
   getGetDashboardSummaryQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { ThermalReceipt } from "@/components/thermal-receipt";
 import {
   Search,
   Plus,
   Minus,
-  Trash2,
   QrCode,
   Printer,
   CheckCircle2,
   ShoppingCart,
   X,
+  Loader2,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -39,6 +41,27 @@ type CartItem = {
   unit: string;
 };
 
+type CreatedInvoice = {
+  id: number;
+  invoiceNumber: string;
+  customerName: string;
+  customerPhone?: string | null;
+  subtotal: number;
+  gstTotal: number;
+  discount: number;
+  grandTotal: number;
+  paymentMode: string;
+  status: string;
+  createdAt: string;
+  items: Array<{
+    productId: number;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    gstRate: number;
+  }>;
+};
+
 export default function Billing() {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -48,21 +71,49 @@ export default function Billing() {
   const [paymentMode, setPaymentMode] = useState<"cash" | "upi" | "card" | "online">("cash");
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
-  const [createdInvoiceId, setCreatedInvoiceId] = useState<number | null>(null);
-  const [createdInvoiceNumber, setCreatedInvoiceNumber] = useState("");
+  const [createdInvoice, setCreatedInvoice] = useState<CreatedInvoice | null>(null);
+  const [printReady, setPrintReady] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const printPortalRef = useRef<HTMLDivElement | null>(null);
 
   const { data: products, isLoading: isLoadingProducts } = useListProducts({ search });
+  const { data: settings } = useGetSettings();
   const createInvoice = useCreateInvoice();
   const markPaid = useMarkInvoicePaid();
 
-  const { data: qrData } = useGetInvoiceQr(createdInvoiceId ?? 0, {
+  const { data: qrData } = useGetInvoiceQr(createdInvoice?.id ?? 0, {
     query: {
-      enabled: !!createdInvoiceId && qrDialogOpen,
-      queryKey: [`invoice-qr-${createdInvoiceId}`] as any,
+      enabled: !!createdInvoice?.id && qrDialogOpen,
+      queryKey: [`invoice-qr-${createdInvoice?.id}`] as any,
     },
   });
+
+  // Ensure print portal container exists
+  useEffect(() => {
+    let el = document.getElementById("receipt-print-portal") as HTMLDivElement | null;
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "receipt-print-portal";
+      el.style.display = "none";
+      document.body.appendChild(el);
+    }
+    printPortalRef.current = el;
+    return () => {};
+  }, []);
+
+  // Auto-print when printReady flips true
+  useEffect(() => {
+    if (!printReady) return;
+    // Small delay so React renders the receipt into the portal first
+    const timer = setTimeout(() => {
+      window.print();
+      setPrintReady(false);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [printReady]);
+
+  const triggerPrint = () => setPrintReady(true);
 
   const addToCart = useCallback((product: NonNullable<typeof products>[number]) => {
     setCart((prev) => {
@@ -126,14 +177,37 @@ export default function Billing() {
       },
       {
         onSuccess: (invoice) => {
-          setCreatedInvoiceId(invoice.id);
-          setCreatedInvoiceNumber(invoice.invoiceNumber);
+          const inv: CreatedInvoice = {
+            id: invoice.id,
+            invoiceNumber: invoice.invoiceNumber,
+            customerName: invoice.customerName,
+            customerPhone: invoice.customerPhone,
+            subtotal: invoice.subtotal,
+            gstTotal: invoice.gstTotal,
+            discount: invoice.discount,
+            grandTotal: invoice.grandTotal,
+            paymentMode: invoice.paymentMode,
+            status: invoice.status,
+            createdAt: invoice.createdAt,
+            items: (invoice.items ?? []).map((it: any) => ({
+              productId: it.productId,
+              productName: it.productName,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              gstRate: it.gstRate,
+            })),
+          };
+          setCreatedInvoice(inv);
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+
           if (paymentMode === "upi" || paymentMode === "online") {
+            // UPI: show QR dialog — auto-print after Mark as Paid
             setQrDialogOpen(true);
           } else {
+            // Cash / Card: immediate success + auto-print
             setSuccessDialogOpen(true);
+            triggerPrint();
           }
         },
         onError: () => {
@@ -144,15 +218,20 @@ export default function Billing() {
   };
 
   const handleMarkPaid = () => {
-    if (!createdInvoiceId) return;
+    if (!createdInvoice) return;
     markPaid.mutate(
-      { id: createdInvoiceId, data: { paymentMode } },
+      { id: createdInvoice.id, data: { paymentMode } },
       {
-        onSuccess: () => {
+        onSuccess: (updated) => {
+          setCreatedInvoice((prev) => prev ? { ...prev, status: "paid" } : prev);
           setQrDialogOpen(false);
           setSuccessDialogOpen(true);
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+          // Auto-print after PhonePe/UPI payment confirmed
+          triggerPrint();
         },
+        onError: () => toast({ title: "Failed to mark as paid", variant: "destructive" }),
       }
     );
   };
@@ -163,19 +242,25 @@ export default function Billing() {
     setCustomerPhone("");
     setDiscount(0);
     setPaymentMode("cash");
-    setCreatedInvoiceId(null);
-    setCreatedInvoiceNumber("");
+    setCreatedInvoice(null);
     setSuccessDialogOpen(false);
     setQrDialogOpen(false);
+    setPrintReady(false);
   };
 
-  const handlePrint = () => {
-    window.print();
+  const defaultSettings = {
+    businessName: settings?.businessName ?? "Nimbalkar Fireworks",
+    address: settings?.address ?? "",
+    phone: settings?.phone ?? "",
+    email: settings?.email,
+    gstNumber: settings?.gstNumber,
+    paymentUpiId: settings?.paymentUpiId,
+    thermalPrinterWidth: settings?.thermalPrinterWidth ?? "80mm",
   };
 
   return (
     <div className="flex h-full overflow-hidden bg-muted/20">
-      {/* LEFT: Products */}
+      {/* ── LEFT: Products ── */}
       <div className="flex-1 flex flex-col overflow-hidden border-r bg-background">
         <div className="p-4 border-b bg-card">
           <h2 className="text-lg font-bold mb-3 text-foreground">Products</h2>
@@ -236,7 +321,7 @@ export default function Billing() {
         </div>
       </div>
 
-      {/* RIGHT: Invoice Panel */}
+      {/* ── RIGHT: Invoice Panel ── */}
       <div className="w-96 flex flex-col bg-card border-l">
         <div className="p-4 border-b">
           <h2 className="text-lg font-bold flex items-center gap-2">
@@ -299,7 +384,7 @@ export default function Billing() {
                   </button>
                 </div>
                 <p className="text-sm font-bold w-16 text-right">
-                  ₹{((item.unitPrice * item.quantity) * (1 + item.gstRate / 100)).toFixed(0)}
+                  ₹{(item.unitPrice * item.quantity * (1 + item.gstRate / 100)).toFixed(0)}
                 </p>
                 <button
                   onClick={() => removeFromCart(item.productId)}
@@ -354,7 +439,7 @@ export default function Billing() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="upi">UPI / QR</SelectItem>
+              <SelectItem value="upi">UPI / PhonePe</SelectItem>
               <SelectItem value="card">Card</SelectItem>
               <SelectItem value="online">Online</SelectItem>
             </SelectContent>
@@ -366,56 +451,96 @@ export default function Billing() {
             disabled={createInvoice.isPending || cart.length === 0}
             data-testid="button-create-invoice"
           >
-            {createInvoice.isPending ? "Processing..." : paymentMode === "upi" || paymentMode === "online" ? "Generate QR & Bill" : "Create Invoice"}
+            {createInvoice.isPending ? (
+              <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+            ) : paymentMode === "upi" || paymentMode === "online"
+              ? "Generate QR & Show Payment"
+              : "Create Invoice & Print"}
           </Button>
         </div>
       </div>
 
-      {/* QR Payment Dialog */}
+      {/* ── QR / PhonePe Payment Dialog ── */}
       <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5 text-primary" />
-              Scan to Pay
+              Scan to Pay via PhonePe / UPI
             </DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col items-center gap-4 py-4">
+          <div className="flex flex-col items-center gap-4 py-2">
             <div className="text-sm text-muted-foreground text-center">
-              Invoice: <span className="font-mono font-semibold text-foreground">{createdInvoiceNumber}</span>
+              Invoice:{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {createdInvoice?.invoiceNumber}
+              </span>
             </div>
-            <div className="p-4 bg-white rounded-2xl shadow-lg border">
+
+            {/* PhonePe / UPI QR */}
+            <div className="relative p-5 bg-white rounded-2xl shadow-lg border flex flex-col items-center gap-3">
+              {/* PhonePe logo badge */}
+              <div className="flex items-center gap-2 mb-1">
+                <div className="h-8 w-8 rounded-full bg-[#5f259f] flex items-center justify-center">
+                  <span className="text-white font-black text-xs">Pe</span>
+                </div>
+                <span className="font-bold text-[#5f259f] text-sm">PhonePe / UPI</span>
+              </div>
               {qrData ? (
-                <QRCodeSVG value={qrData.qrValue} size={220} level="H" />
+                <QRCodeSVG value={qrData.qrValue} size={200} level="H" includeMargin />
               ) : (
-                <div className="h-56 w-56 bg-muted animate-pulse rounded-xl" />
+                <div className="h-52 w-52 bg-muted animate-pulse rounded-xl flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
               )}
+              <div className="text-xs text-center text-muted-foreground">
+                UPI ID:{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {qrData?.qrValue?.split("pa=")?.[1]?.split("&")?.[0] ??
+                    settings?.paymentUpiId ??
+                    "nimbalkar@upi"}
+                </span>
+              </div>
             </div>
-            <div className="text-3xl font-extrabold text-primary">
-              ₹{qrData?.amount?.toFixed(2) ?? grandTotal.toFixed(2)}
+
+            <div className="text-4xl font-extrabold text-primary">
+              ₹{(qrData?.amount ?? createdInvoice?.grandTotal ?? 0).toFixed(2)}
             </div>
-            <div className="text-xs text-muted-foreground text-center">
-              UPI ID: {qrData?.qrValue?.split("pa=")?.[1]?.split("&")?.[0] ?? "nimbalkar@upi"}
+
+            {/* Instruction */}
+            <div className="text-xs text-center text-muted-foreground bg-muted/50 rounded-lg px-4 py-2 w-full">
+              Ask customer to scan with PhonePe, Google Pay, or any UPI app.
+              <br />
+              Once payment is received, click <strong>Confirm Payment</strong> below.
             </div>
-            <div className="flex gap-3 w-full">
-              <Button variant="outline" className="flex-1" onClick={handlePrint} data-testid="button-print-qr">
+
+            <div className="flex gap-3 w-full pt-1">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={triggerPrint}
+                data-testid="button-print-qr"
+              >
                 <Printer className="h-4 w-4 mr-2" /> Print Bill
               </Button>
               <Button
-                className="flex-1"
+                className="flex-1 bg-[#5f259f] hover:bg-[#4e1f85] text-white shadow-lg"
                 onClick={handleMarkPaid}
                 disabled={markPaid.isPending}
                 data-testid="button-mark-paid"
               >
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                Mark as Paid
+                {markPaid.isPending ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirming...</>
+                ) : (
+                  <><CheckCircle2 className="h-4 w-4 mr-2" /> Confirm Payment & Print</>
+                )}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Success Dialog */}
+      {/* ── Success Dialog ── */}
       <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
         <DialogContent className="sm:max-w-sm">
           <div className="flex flex-col items-center gap-4 py-6">
@@ -423,23 +548,53 @@ export default function Billing() {
               <CheckCircle2 className="h-10 w-10 text-green-600" />
             </div>
             <div className="text-center">
-              <h3 className="text-xl font-bold text-foreground">Payment Successful!</h3>
+              <h3 className="text-xl font-bold text-foreground">Payment Confirmed!</h3>
               <p className="text-muted-foreground text-sm mt-1">
-                Invoice <span className="font-mono font-semibold">{createdInvoiceNumber}</span> created
+                Invoice{" "}
+                <span className="font-mono font-semibold">
+                  {createdInvoice?.invoiceNumber}
+                </span>{" "}
+                created
               </p>
-              <p className="text-2xl font-extrabold text-primary mt-2">₹{grandTotal.toFixed(2)}</p>
+              <p className="text-2xl font-extrabold text-primary mt-2">
+                ₹{createdInvoice?.grandTotal.toFixed(2)}
+              </p>
+              <p className="text-xs text-green-600 mt-1 flex items-center justify-center gap-1">
+                <Printer className="h-3 w-3" /> Bill sent to printer automatically
+              </p>
             </div>
             <div className="flex gap-3 w-full">
-              <Button variant="outline" className="flex-1" onClick={handlePrint} data-testid="button-print-success">
-                <Printer className="h-4 w-4 mr-2" /> Print
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={triggerPrint}
+                data-testid="button-reprint"
+              >
+                <Printer className="h-4 w-4 mr-2" /> Re-print
               </Button>
-              <Button className="flex-1" onClick={handleNewBill} data-testid="button-new-bill">
+              <Button
+                className="flex-1"
+                onClick={handleNewBill}
+                data-testid="button-new-bill"
+              >
                 New Bill
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ── Hidden Thermal Receipt (rendered into print portal) ── */}
+      {createdInvoice &&
+        printPortalRef.current &&
+        createPortal(
+          <ThermalReceipt
+            invoice={createdInvoice}
+            settings={defaultSettings}
+            qrValue={qrData?.qrValue}
+          />,
+          printPortalRef.current
+        )}
     </div>
   );
 }
