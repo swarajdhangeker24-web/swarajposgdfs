@@ -51,9 +51,20 @@ function formatItem(item: typeof invoiceItemsTable.$inferSelect) {
 async function generateInvoiceNumber(): Promise<string> {
   const [settings] = await db.select().from(settingsTable);
   const prefix = settings?.invoicePrefix ?? "INV";
-  const count = await db.select().from(invoicesTable);
-  const num = String(count.length + 1).padStart(5, "0");
-  return `${prefix}-${num}`;
+
+  // Find the highest existing number for this prefix to avoid collisions on delete/retry
+  const existing = await db
+    .select({ invoiceNumber: invoicesTable.invoiceNumber })
+    .from(invoicesTable);
+
+  let maxNum = 0;
+  for (const inv of existing) {
+    const parts = inv.invoiceNumber.split("-");
+    const n = parseInt(parts[parts.length - 1] ?? "0", 10);
+    if (!isNaN(n) && n > maxNum) maxNum = n;
+  }
+
+  return `${prefix}-${String(maxNum + 1).padStart(5, "0")}`;
 }
 
 router.get("/invoices", async (req, res): Promise<void> => {
