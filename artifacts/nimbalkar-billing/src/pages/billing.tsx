@@ -35,7 +35,6 @@ type CartItem = {
   productId: number;
   productName: string;
   unitPrice: number;
-  gstRate: number;
   quantity: number;
   stock: number;
   unit: string;
@@ -131,7 +130,6 @@ export default function Billing() {
           productId: product.id,
           productName: product.name,
           unitPrice: product.price,
-          gstRate: product.gstRate,
           quantity: 1,
           stock: product.stock,
           unit: product.unit,
@@ -157,8 +155,7 @@ export default function Billing() {
   };
 
   const subtotal = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-  const gstTotal = cart.reduce((s, i) => s + (i.unitPrice * i.quantity * i.gstRate) / 100, 0);
-  const grandTotal = subtotal + gstTotal - discount;
+  const grandTotal = subtotal - discount;
 
   const handleCreateInvoice = () => {
     if (cart.length === 0) {
@@ -189,7 +186,7 @@ export default function Billing() {
             paymentMode: invoice.paymentMode,
             status: invoice.status,
             createdAt: invoice.createdAt,
-            items: (invoice.items ?? []).map((it: any) => ({
+            items: ((invoice as any).items ?? []).map((it: any) => ({
               productId: it.productId,
               productName: it.productName,
               quantity: it.quantity,
@@ -364,7 +361,7 @@ export default function Billing() {
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{item.productName}</p>
-                  <p className="text-xs text-muted-foreground">₹{item.unitPrice.toFixed(2)} + {item.gstRate}% GST</p>
+                  <p className="text-xs text-muted-foreground">₹{item.unitPrice.toFixed(2)} × {item.quantity} {item.unit}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -384,7 +381,7 @@ export default function Billing() {
                   </button>
                 </div>
                 <p className="text-sm font-bold w-16 text-right">
-                  ₹{(item.unitPrice * item.quantity * (1 + item.gstRate / 100)).toFixed(0)}
+                  ₹{(item.unitPrice * item.quantity).toFixed(0)}
                 </p>
                 <button
                   onClick={() => removeFromCart(item.productId)}
@@ -405,10 +402,6 @@ export default function Billing() {
               <span>Subtotal</span>
               <span>₹{subtotal.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>GST</span>
-              <span>₹{gstTotal.toFixed(2)}</span>
-            </div>
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">Discount</span>
               <div className="flex items-center gap-1">
@@ -416,7 +409,7 @@ export default function Billing() {
                 <input
                   type="number"
                   min="0"
-                  max={subtotal + gstTotal}
+                  max={subtotal}
                   value={discount || ""}
                   onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
                   className="w-20 text-right border rounded px-1 py-0.5 text-sm bg-background"

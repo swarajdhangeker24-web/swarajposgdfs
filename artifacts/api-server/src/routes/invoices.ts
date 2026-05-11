@@ -111,7 +111,7 @@ router.post("/invoices", async (req, res): Promise<void> => {
   const { customerName, customerPhone, customerId, items: itemInputs, discount, paymentMode, notes } = parsed.data;
 
   let subtotal = 0;
-  let gstTotal = 0;
+  const gstTotal = 0;
   const resolvedItems: {
     productId: number;
     productName: string;
@@ -129,20 +129,16 @@ router.post("/invoices", async (req, res): Promise<void> => {
       return;
     }
     const unitPrice = parseFloat(product.price as string);
-    const gstRate = parseFloat(product.gstRate as string);
     const lineSubtotal = unitPrice * item.quantity;
-    const gstAmount = (lineSubtotal * gstRate) / 100;
-    const total = lineSubtotal + gstAmount;
     subtotal += lineSubtotal;
-    gstTotal += gstAmount;
     resolvedItems.push({
       productId: product.id,
       productName: product.name,
       quantity: item.quantity,
       unitPrice,
-      gstRate,
-      gstAmount,
-      total,
+      gstRate: 0,
+      gstAmount: 0,
+      total: lineSubtotal,
     });
   }
 

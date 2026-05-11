@@ -106,7 +106,7 @@ export const ThermalReceipt = forwardRef<HTMLDivElement, ThermalReceiptProps>(
         </div>
 
         {invoice.items.map((item, idx) => {
-          const lineTotal = item.unitPrice * item.quantity * (1 + item.gstRate / 100);
+          const lineTotal = item.unitPrice * item.quantity;
           return (
             <div key={idx} style={{ marginBottom: "3px" }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -117,9 +117,6 @@ export const ThermalReceipt = forwardRef<HTMLDivElement, ThermalReceiptProps>(
                 <span style={{ flex: 1, textAlign: "right" }}>{item.unitPrice.toFixed(0)}</span>
                 <span style={{ flex: 1, textAlign: "right" }}>{lineTotal.toFixed(2)}</span>
               </div>
-              <div style={{ fontSize: "8px", color: "#555", paddingLeft: "2px" }}>
-                GST {item.gstRate}%: ₹{(item.unitPrice * item.quantity * item.gstRate / 100).toFixed(2)}
-              </div>
             </div>
           );
         })}
@@ -128,7 +125,6 @@ export const ThermalReceipt = forwardRef<HTMLDivElement, ThermalReceiptProps>(
 
         {/* ── Totals ── */}
         <Row label="Subtotal" value={`Rs.${invoice.subtotal.toFixed(2)}`} />
-        <Row label="GST Total" value={`Rs.${invoice.gstTotal.toFixed(2)}`} />
         {invoice.discount > 0 && <Row label="Discount" value={`-Rs.${invoice.discount.toFixed(2)}`} />}
 
         <Dashes char="=" />

@@ -200,7 +200,7 @@ export default function Customers() {
                         )}
                       </TableCell>
                       <TableCell className="text-right font-bold">
-                        ₹{customer.totalPurchases.toLocaleString()}
+                        ₹{(customer.totalPurchases ?? 0).toLocaleString()}
                       </TableCell>
                       <TableCell className="text-right text-sm text-muted-foreground">
                         {new Date(customer.createdAt).toLocaleDateString("en-IN")}
