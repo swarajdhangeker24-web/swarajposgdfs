@@ -78,11 +78,6 @@ export const ThermalReceipt = forwardRef<HTMLDivElement, ThermalReceiptProps>(
           <div style={{ fontSize: "9px", marginTop: "2px" }}>{settings.address}</div>
           <div style={{ fontSize: "9px" }}>Ph: {settings.phone}</div>
           {settings.email && <div style={{ fontSize: "9px" }}>{settings.email}</div>}
-          {settings.gstNumber && (
-            <div style={{ fontSize: "9px", marginTop: "2px" }}>
-              GSTIN: <strong>{settings.gstNumber}</strong>
-            </div>
-          )}
         </div>
 
         <Dashes />

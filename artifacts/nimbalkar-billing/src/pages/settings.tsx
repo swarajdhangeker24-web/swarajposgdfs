@@ -151,13 +151,6 @@ export default function Settings() {
                     </FormItem>
                   )} />
                 </div>
-                <FormField control={form.control} name="gstNumber" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>GST Number</FormLabel>
-                    <FormControl><Input {...field} placeholder="27AABCN1234A1Z5" className="font-mono" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
               </CardContent>
             </Card>
 

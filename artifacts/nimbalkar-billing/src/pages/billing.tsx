@@ -250,7 +250,6 @@ export default function Billing() {
     address: settings?.address ?? "",
     phone: settings?.phone ?? "",
     email: settings?.email,
-    gstNumber: settings?.gstNumber,
     paymentUpiId: settings?.paymentUpiId,
     thermalPrinterWidth: settings?.thermalPrinterWidth ?? "80mm",
   };
