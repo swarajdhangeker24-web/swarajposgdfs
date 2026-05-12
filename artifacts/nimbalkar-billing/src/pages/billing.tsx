@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   useListProducts,
   useCreateInvoice,
+  useMarkInvoicePaid,
   useGetSettings,
   getListInvoicesQueryKey,
   getGetDashboardSummaryQueryKey,
@@ -26,7 +27,9 @@ import {
   X,
   Loader2,
   Link2,
+  QrCode,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 
 type CartItem = {
   productId: number;
@@ -66,6 +69,7 @@ export default function Billing() {
   const [discount, setDiscount] = useState(0);
   const [paymentMode, setPaymentMode] = useState<"cash" | "online">("cash");
   const [paymentLink, setPaymentLink] = useState("");
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
   const [createdInvoice, setCreatedInvoice] = useState<CreatedInvoice | null>(null);
   const [printReady, setPrintReady] = useState(false);
@@ -76,6 +80,7 @@ export default function Billing() {
   const { data: products, isLoading: isLoadingProducts } = useListProducts({ search });
   const { data: settings } = useGetSettings();
   const createInvoice = useCreateInvoice();
+  const markPaid = useMarkInvoicePaid();
 
   // Ensure print portal container exists
   useEffect(() => {
@@ -187,12 +192,37 @@ export default function Billing() {
           setCreatedInvoice(inv);
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-          setSuccessDialogOpen(true);
-          triggerPrint();
+
+          if (paymentMode === "online" && paymentLink.trim()) {
+            // Online with a payment link → show QR dialog for customer to scan
+            setQrDialogOpen(true);
+          } else {
+            // Cash or online without a link → immediate success + print
+            setSuccessDialogOpen(true);
+            triggerPrint();
+          }
         },
         onError: () => {
           toast({ title: "Failed to create invoice", variant: "destructive" });
         },
+      }
+    );
+  };
+
+  const handleMarkPaid = () => {
+    if (!createdInvoice) return;
+    markPaid.mutate(
+      { id: createdInvoice.id, data: { paymentMode } },
+      {
+        onSuccess: () => {
+          setCreatedInvoice((prev) => prev ? { ...prev, status: "paid" } : prev);
+          setQrDialogOpen(false);
+          setSuccessDialogOpen(true);
+          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+          triggerPrint();
+        },
+        onError: () => toast({ title: "Failed to confirm payment", variant: "destructive" }),
       }
     );
   };
@@ -204,6 +234,7 @@ export default function Billing() {
     setDiscount(0);
     setPaymentMode("cash");
     setPaymentLink("");
+    setQrDialogOpen(false);
     setCreatedInvoice(null);
     setSuccessDialogOpen(false);
     setPrintReady(false);
@@ -421,10 +452,74 @@ export default function Billing() {
           >
             {createInvoice.isPending ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+            ) : paymentMode === "online" && paymentLink.trim() ? (
+              <><QrCode className="h-4 w-4 mr-2" /> Generate QR & Confirm Payment</>
             ) : "Create Invoice & Print"}
           </Button>
         </div>
       </div>
+
+      {/* ── QR Payment Dialog ── */}
+      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-primary" />
+              Scan to Pay
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-2">
+            <div className="text-sm text-muted-foreground text-center">
+              Invoice:{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {createdInvoice?.invoiceNumber}
+              </span>
+            </div>
+
+            {/* QR from payment link */}
+            <div className="p-4 bg-white rounded-2xl shadow border flex flex-col items-center gap-2">
+              {paymentLink.trim() ? (
+                <QRCodeSVG value={paymentLink.trim()} size={200} level="H" includeMargin />
+              ) : (
+                <div className="h-52 w-52 bg-muted rounded-xl flex items-center justify-center text-xs text-muted-foreground">
+                  No link provided
+                </div>
+              )}
+              <div className="text-xs text-muted-foreground text-center break-all max-w-[200px]">
+                {paymentLink.trim()}
+              </div>
+            </div>
+
+            <div className="text-4xl font-extrabold text-primary">
+              ₹{(createdInvoice?.grandTotal ?? 0).toFixed(2)}
+            </div>
+
+            <div className="text-xs text-center text-muted-foreground bg-muted/50 rounded-lg px-4 py-2 w-full">
+              Ask the customer to scan the QR code and complete payment.
+              <br />
+              Once payment is received, click <strong>Confirm Payment</strong>.
+            </div>
+
+            <div className="flex gap-3 w-full">
+              <Button variant="outline" className="flex-1" onClick={triggerPrint}>
+                <Printer className="h-4 w-4 mr-2" /> Print Bill
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleMarkPaid}
+                disabled={markPaid.isPending}
+                data-testid="button-mark-paid"
+              >
+                {markPaid.isPending ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirming...</>
+                ) : (
+                  <><CheckCircle2 className="h-4 w-4 mr-2" /> Confirm Payment & Print</>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Success Dialog ── */}
       <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
@@ -477,6 +572,7 @@ export default function Billing() {
           <ThermalReceipt
             invoice={createdInvoice}
             settings={defaultSettings}
+            qrValue={paymentMode === "online" && paymentLink.trim() ? paymentLink.trim() : undefined}
           />,
           printPortalRef.current
         )}
