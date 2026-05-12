@@ -43,8 +43,6 @@ type ThermalReceiptProps = {
 
 const PAYMENT_LABELS: Record<string, string> = {
   cash: "CASH",
-  upi: "UPI / PhonePe",
-  card: "CARD",
   online: "ONLINE",
 };
 

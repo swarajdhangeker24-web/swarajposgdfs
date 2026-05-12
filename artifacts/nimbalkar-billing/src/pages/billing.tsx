@@ -3,8 +3,6 @@ import { createPortal } from "react-dom";
 import {
   useListProducts,
   useCreateInvoice,
-  useMarkInvoicePaid,
-  useGetInvoiceQr,
   useGetSettings,
   getListInvoicesQueryKey,
   getGetDashboardSummaryQueryKey,
@@ -22,14 +20,13 @@ import {
   Search,
   Plus,
   Minus,
-  QrCode,
   Printer,
   CheckCircle2,
   ShoppingCart,
   X,
   Loader2,
+  Link2,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 
 type CartItem = {
   productId: number;
@@ -67,8 +64,8 @@ export default function Billing() {
   const [customerName, setCustomerName] = useState("Walk-in Customer");
   const [customerPhone, setCustomerPhone] = useState("");
   const [discount, setDiscount] = useState(0);
-  const [paymentMode, setPaymentMode] = useState<"cash" | "upi" | "card" | "online">("cash");
-  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<"cash" | "online">("cash");
+  const [paymentLink, setPaymentLink] = useState("");
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
   const [createdInvoice, setCreatedInvoice] = useState<CreatedInvoice | null>(null);
   const [printReady, setPrintReady] = useState(false);
@@ -79,14 +76,6 @@ export default function Billing() {
   const { data: products, isLoading: isLoadingProducts } = useListProducts({ search });
   const { data: settings } = useGetSettings();
   const createInvoice = useCreateInvoice();
-  const markPaid = useMarkInvoicePaid();
-
-  const { data: qrData } = useGetInvoiceQr(createdInvoice?.id ?? 0, {
-    query: {
-      enabled: !!createdInvoice?.id && qrDialogOpen,
-      queryKey: [`invoice-qr-${createdInvoice?.id}`] as any,
-    },
-  });
 
   // Ensure print portal container exists
   useEffect(() => {
@@ -170,6 +159,7 @@ export default function Billing() {
           items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
           discount,
           paymentMode,
+          notes: paymentMode === "online" && paymentLink.trim() ? paymentLink.trim() : undefined,
         },
       },
       {
@@ -197,38 +187,12 @@ export default function Billing() {
           setCreatedInvoice(inv);
           queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-
-          if (paymentMode === "upi" || paymentMode === "online") {
-            // UPI: show QR dialog — auto-print after Mark as Paid
-            setQrDialogOpen(true);
-          } else {
-            // Cash / Card: immediate success + auto-print
-            setSuccessDialogOpen(true);
-            triggerPrint();
-          }
+          setSuccessDialogOpen(true);
+          triggerPrint();
         },
         onError: () => {
           toast({ title: "Failed to create invoice", variant: "destructive" });
         },
-      }
-    );
-  };
-
-  const handleMarkPaid = () => {
-    if (!createdInvoice) return;
-    markPaid.mutate(
-      { id: createdInvoice.id, data: { paymentMode } },
-      {
-        onSuccess: (updated) => {
-          setCreatedInvoice((prev) => prev ? { ...prev, status: "paid" } : prev);
-          setQrDialogOpen(false);
-          setSuccessDialogOpen(true);
-          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
-          // Auto-print after PhonePe/UPI payment confirmed
-          triggerPrint();
-        },
-        onError: () => toast({ title: "Failed to mark as paid", variant: "destructive" }),
       }
     );
   };
@@ -239,9 +203,9 @@ export default function Billing() {
     setCustomerPhone("");
     setDiscount(0);
     setPaymentMode("cash");
+    setPaymentLink("");
     setCreatedInvoice(null);
     setSuccessDialogOpen(false);
-    setQrDialogOpen(false);
     setPrintReady(false);
   };
 
@@ -425,17 +389,29 @@ export default function Billing() {
             </span>
           </div>
 
-          <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
+          <Select value={paymentMode} onValueChange={(v: any) => { setPaymentMode(v); setPaymentLink(""); }}>
             <SelectTrigger className="bg-background" data-testid="select-payment-mode">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="upi">UPI / PhonePe</SelectItem>
-              <SelectItem value="card">Card</SelectItem>
               <SelectItem value="online">Online</SelectItem>
             </SelectContent>
           </Select>
+
+          {paymentMode === "online" && (
+            <div className="relative">
+              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <input
+                type="url"
+                placeholder="Paste payment link (optional)"
+                value={paymentLink}
+                onChange={(e) => setPaymentLink(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-sm border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                data-testid="input-payment-link"
+              />
+            </div>
+          )}
 
           <Button
             className="w-full h-12 text-base font-bold shadow-lg"
@@ -445,92 +421,10 @@ export default function Billing() {
           >
             {createInvoice.isPending ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
-            ) : paymentMode === "upi" || paymentMode === "online"
-              ? "Generate QR & Show Payment"
-              : "Create Invoice & Print"}
+            ) : "Create Invoice & Print"}
           </Button>
         </div>
       </div>
-
-      {/* ── QR / PhonePe Payment Dialog ── */}
-      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-primary" />
-              Scan to Pay via PhonePe / UPI
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col items-center gap-4 py-2">
-            <div className="text-sm text-muted-foreground text-center">
-              Invoice:{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {createdInvoice?.invoiceNumber}
-              </span>
-            </div>
-
-            {/* PhonePe / UPI QR */}
-            <div className="relative p-5 bg-white rounded-2xl shadow-lg border flex flex-col items-center gap-3">
-              {/* PhonePe logo badge */}
-              <div className="flex items-center gap-2 mb-1">
-                <div className="h-8 w-8 rounded-full bg-[#5f259f] flex items-center justify-center">
-                  <span className="text-white font-black text-xs">Pe</span>
-                </div>
-                <span className="font-bold text-[#5f259f] text-sm">PhonePe / UPI</span>
-              </div>
-              {qrData ? (
-                <QRCodeSVG value={qrData.qrValue} size={200} level="H" includeMargin />
-              ) : (
-                <div className="h-52 w-52 bg-muted animate-pulse rounded-xl flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                </div>
-              )}
-              <div className="text-xs text-center text-muted-foreground">
-                UPI ID:{" "}
-                <span className="font-mono font-semibold text-foreground">
-                  {qrData?.qrValue?.split("pa=")?.[1]?.split("&")?.[0] ??
-                    settings?.paymentUpiId ??
-                    "nimbalkar@upi"}
-                </span>
-              </div>
-            </div>
-
-            <div className="text-4xl font-extrabold text-primary">
-              ₹{(qrData?.amount ?? createdInvoice?.grandTotal ?? 0).toFixed(2)}
-            </div>
-
-            {/* Instruction */}
-            <div className="text-xs text-center text-muted-foreground bg-muted/50 rounded-lg px-4 py-2 w-full">
-              Ask customer to scan with PhonePe, Google Pay, or any UPI app.
-              <br />
-              Once payment is received, click <strong>Confirm Payment</strong> below.
-            </div>
-
-            <div className="flex gap-3 w-full pt-1">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={triggerPrint}
-                data-testid="button-print-qr"
-              >
-                <Printer className="h-4 w-4 mr-2" /> Print Bill
-              </Button>
-              <Button
-                className="flex-1 bg-[#5f259f] hover:bg-[#4e1f85] text-white shadow-lg"
-                onClick={handleMarkPaid}
-                disabled={markPaid.isPending}
-                data-testid="button-mark-paid"
-              >
-                {markPaid.isPending ? (
-                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirming...</>
-                ) : (
-                  <><CheckCircle2 className="h-4 w-4 mr-2" /> Confirm Payment & Print</>
-                )}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* ── Success Dialog ── */}
       <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
@@ -583,7 +477,6 @@ export default function Billing() {
           <ThermalReceipt
             invoice={createdInvoice}
             settings={defaultSettings}
-            qrValue={qrData?.qrValue}
           />,
           printPortalRef.current
         )}

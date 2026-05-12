@@ -21,7 +21,6 @@ const settingsSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   gstNumber: z.string().optional().or(z.literal("")),
   paymentUpiId: z.string().optional().or(z.literal("")),
-  paymentLink: z.string().optional().or(z.literal("")),
   invoicePrefix: z.string().min(1, "Prefix is required").max(5),
   thermalPrinterWidth: z.enum(["58mm", "80mm"]),
 });
@@ -43,7 +42,6 @@ export default function Settings() {
       email: "",
       gstNumber: "",
       paymentUpiId: "",
-      paymentLink: "",
       invoicePrefix: "NF",
       thermalPrinterWidth: "80mm",
     },
@@ -58,7 +56,6 @@ export default function Settings() {
         email: settings.email ?? "",
         gstNumber: settings.gstNumber ?? "",
         paymentUpiId: settings.paymentUpiId ?? "",
-        paymentLink: settings.paymentLink ?? "",
         invoicePrefix: settings.invoicePrefix,
         thermalPrinterWidth: settings.thermalPrinterWidth as "58mm" | "80mm",
       });
@@ -75,7 +72,6 @@ export default function Settings() {
           email: data.email || undefined,
           gstNumber: data.gstNumber || undefined,
           paymentUpiId: data.paymentUpiId || undefined,
-          paymentLink: data.paymentLink || undefined,
           invoicePrefix: data.invoicePrefix,
           thermalPrinterWidth: data.thermalPrinterWidth,
         },
@@ -168,14 +164,6 @@ export default function Settings() {
                     <FormLabel>UPI ID</FormLabel>
                     <FormControl><Input {...field} placeholder="yourstore@paytm" className="font-mono" data-testid="input-upi-id" /></FormControl>
                     <FormDescription>Used to generate QR codes for invoice payments</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="paymentLink" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Payment Link (optional)</FormLabel>
-                    <FormControl><Input {...field} placeholder="https://pay.example.com/link" /></FormControl>
-                    <FormDescription>Override UPI QR with a custom payment link</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )} />
