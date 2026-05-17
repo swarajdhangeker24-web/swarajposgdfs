@@ -1,0 +1,9 @@
+{
+  "buildCommand": "pnpm install && pnpm run build",
+  "outputDirectory": "artifacts/api-server/dist",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "nodeVersion": "20.x",
+  "env": {
+    "NODE_ENV": "production"
+  }
+}
