@@ -30,7 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen bg-background">
       <aside className="w-64 border-r bg-card flex flex-col hidden md:flex">
         <div className="h-16 flex items-center px-6 border-b">
-          <div className="font-bold text-xl text-primary tracking-tight">Nimbalkar POS</div>
+          <div className="font-bold text-xl tracking-tight text-[#cf6f34]">Nimbalkar POS</div>
         </div>
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
           {NAV_ITEMS.map((item) => {
