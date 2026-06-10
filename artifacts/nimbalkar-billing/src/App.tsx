@@ -2,10 +2,8 @@ import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useAuth } from "@/hooks/use-auth";
 
 import { Layout } from "@/components/layout";
-import Login from "@/pages/login";
 import Dashboard from "@/pages/dashboard";
 import Billing from "@/pages/billing";
 import Invoices from "@/pages/invoices";
@@ -24,21 +22,15 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedRoute({ component: Component, ...rest }: any) {
-  const { token } = useAuth();
-
+function AppRoute({ component: Component, ...rest }: any) {
   return (
     <Route
       {...rest}
-      component={(props: any) =>
-        token ? (
-          <Layout>
-            <Component {...props} />
-          </Layout>
-        ) : (
-          <Redirect to="/login" />
-        )
-      }
+      component={(props: any) => (
+        <Layout>
+          <Component {...props} />
+        </Layout>
+      )}
     />
   );
 }
@@ -46,15 +38,14 @@ function ProtectedRoute({ component: Component, ...rest }: any) {
 function Router() {
   return (
     <Switch>
-      <Route path="/login" component={Login} />
       <Route path="/" component={() => <Redirect to="/dashboard" />} />
-      <ProtectedRoute path="/dashboard" component={Dashboard} />
-      <ProtectedRoute path="/billing" component={Billing} />
-      <ProtectedRoute path="/invoices" component={Invoices} />
-      <ProtectedRoute path="/products" component={Products} />
-      <ProtectedRoute path="/customers" component={Customers} />
-      <ProtectedRoute path="/reports" component={Reports} />
-      <ProtectedRoute path="/settings" component={Settings} />
+      <AppRoute path="/dashboard" component={Dashboard} />
+      <AppRoute path="/billing" component={Billing} />
+      <AppRoute path="/invoices" component={Invoices} />
+      <AppRoute path="/products" component={Products} />
+      <AppRoute path="/customers" component={Customers} />
+      <AppRoute path="/reports" component={Reports} />
+      <AppRoute path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );

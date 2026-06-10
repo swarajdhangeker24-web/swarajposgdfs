@@ -1,14 +1,12 @@
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@/hooks/use-auth";
-import { 
-  LayoutDashboard, 
-  ShoppingCart, 
-  FileText, 
-  Package, 
-  Users, 
-  BarChart3, 
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  FileText,
+  Package,
+  Users,
+  BarChart3,
   Settings as SettingsIcon,
-  LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -24,7 +22,6 @@ const NAV_ITEMS = [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const { user, logout } = useAuth();
 
   return (
     <div className="flex h-screen bg-background">
@@ -49,21 +46,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="p-4 border-t">
-          <div className="flex items-center gap-3 mb-4 px-2">
-            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-              {user?.name?.[0]?.toUpperCase() || "U"}
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <div className="text-sm font-medium truncate">{user?.name}</div>
-              <div className="text-xs text-muted-foreground capitalize">{user?.role}</div>
-            </div>
-          </div>
-          <Button variant="outline" className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => logout()}>
-            <LogOut className="mr-3 h-4 w-4" />
-            Logout
-          </Button>
-        </div>
       </aside>
       <main className="flex-1 flex flex-col overflow-hidden">
         {children}
